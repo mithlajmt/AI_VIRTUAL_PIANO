@@ -11,17 +11,15 @@ export const useHandTracking = () => {
 
     const initModel = async () => {
       try {
-        console.log("Initializing MediaPipe Vision...");
-        const vision = await FilesetResolver.forVisionTasks("/wasm");
-        console.log("Vision initialized. Loading landmarker model...");
-        
+        const vision = await FilesetResolver.forVisionTasks('/wasm');
         const landmarker = await HandLandmarker.createFromOptions(vision, {
           baseOptions: {
-            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-            delegate: "GPU"
+            modelAssetPath:
+              'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+            delegate: 'GPU',
           },
-          runningMode: "VIDEO",
-          numHands: 2, // Supporting 2 hands
+          runningMode: 'VIDEO',
+          numHands: 2,
           minHandDetectionConfidence: 0.5,
           minHandPresenceConfidence: 0.5,
           minTrackingConfidence: 0.5,
@@ -31,19 +29,25 @@ export const useHandTracking = () => {
           landmarkerRef.current = landmarker;
           setIsModelLoaded(true);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (isActive) {
-          setError(err.message || 'Error initializing HandLandmarker');
+          const message = err instanceof Error ? err.message : 'Error initializing HandLandmarker';
+          setError(message);
         }
       }
     };
 
-    initModel();
+    void initModel();
 
     return () => {
       isActive = false;
       if (landmarkerRef.current) {
-        landmarkerRef.current.close().catch(() => {});
+        try {
+          landmarkerRef.current.close();
+        } catch {
+          // ignore cleanup error
+        }
+        landmarkerRef.current = null;
       }
     };
   }, []);
@@ -53,14 +57,14 @@ export const useHandTracking = () => {
     try {
       return landmarkerRef.current.detectForVideo(videoElement, timestamp);
     } catch (e) {
-      console.error("Error during hand detection", e);
+      console.error('Error during hand detection', e);
       return null;
     }
   }, []);
 
-  return { 
-    isModelLoaded, 
+  return {
+    isModelLoaded,
     detectHands,
-    error
+    error,
   };
 };

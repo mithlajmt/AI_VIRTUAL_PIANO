@@ -1,6 +1,5 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
-// @ts-ignore
-import { FilesetResolver, FaceDetector } from '@mediapipe/tasks-vision';
+import { FilesetResolver, FaceDetector, type FaceDetectorResult } from '@mediapipe/tasks-vision';
 
 export const useFaceTracking = () => {
   const [isFaceModelLoaded, setIsFaceModelLoaded] = useState(false);
@@ -12,50 +11,57 @@ export const useFaceTracking = () => {
 
     const initModel = async () => {
       try {
-        const vision = await FilesetResolver.forVisionTasks("/wasm");
-        
+        const vision = await FilesetResolver.forVisionTasks('/wasm');
+
         const faceDetector = await FaceDetector.createFromOptions(vision, {
           baseOptions: {
-            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",
-            delegate: "GPU"
+            modelAssetPath:
+              'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',
+            delegate: 'GPU',
           },
-          runningMode: "VIDEO",
+          runningMode: 'VIDEO',
         });
 
         if (isActive) {
           faceDetectorRef.current = faceDetector;
           setIsFaceModelLoaded(true);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (isActive) {
-          setFaceError(err.message || 'Error initializing FaceDetector');
+          const message = err instanceof Error ? err.message : 'Error initializing FaceDetector';
+          setFaceError(message);
         }
       }
     };
 
-    initModel();
+    void initModel();
 
     return () => {
       isActive = false;
       if (faceDetectorRef.current) {
-        faceDetectorRef.current.close().catch(() => {});
+        try {
+          faceDetectorRef.current.close();
+        } catch {
+          // ignore cleanup error
+        }
+        faceDetectorRef.current = null;
       }
     };
   }, []);
 
-  const detectFaces = useCallback((videoElement: HTMLVideoElement, timestamp: number): any => {
+  const detectFaces = useCallback((videoElement: HTMLVideoElement, timestamp: number): FaceDetectorResult | null => {
     if (!faceDetectorRef.current) return null;
     try {
       return faceDetectorRef.current.detectForVideo(videoElement, timestamp);
     } catch (e) {
-      console.error("Error during face detection", e);
+      console.error('Error during face detection', e);
       return null;
     }
   }, []);
 
-  return { 
-    isFaceModelLoaded, 
+  return {
+    isFaceModelLoaded,
     detectFaces,
-    faceError
+    faceError,
   };
 };

@@ -13,26 +13,29 @@ export const useWebcam = () => {
     const startWebcam = async () => {
       try {
         setIsLoading(true);
+        if (!navigator.mediaDevices?.getUserMedia) {
+          throw new Error('Camera API unavailable in this browser context');
+        }
         activeStream = await navigator.mediaDevices.getUserMedia({
           video: {
             width: { ideal: 1280 },
             height: { ideal: 720 },
-            facingMode: 'user'
-          }
+            facingMode: 'user',
+          },
         });
-        
+
         if (isActive) {
           setStream(activeStream);
           if (videoRef.current) {
             videoRef.current.srcObject = activeStream;
-            // Needed for iOS Safari
             videoRef.current.setAttribute('playsinline', 'true');
-            videoRef.current.play();
+            void videoRef.current.play();
           }
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (isActive) {
-          setError(err.message || 'Failed to access webcam');
+          const message = err instanceof Error ? err.message : 'Failed to access webcam';
+          setError(message);
         }
       } finally {
         if (isActive) {
@@ -41,12 +44,12 @@ export const useWebcam = () => {
       }
     };
 
-    startWebcam();
+    void startWebcam();
 
     return () => {
       isActive = false;
       if (activeStream) {
-        activeStream.getTracks().forEach(track => track.stop());
+        activeStream.getTracks().forEach((track) => track.stop());
       }
     };
   }, []);
